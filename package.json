@@ -1,0 +1,17 @@
+{
+  "name": "vela-prodavnica",
+  "private": true,
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"node server/src/index.js\" \"vite client\"",
+    "start": "npm run start -w server",
+    "build": "npm run build -w client"
+  },
+  "allowScripts": {
+    "@embedded-postgres/windows-x64": true,
+    "esbuild": true
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
