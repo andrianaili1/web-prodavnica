@@ -2,6 +2,9 @@
   "name": "vela-prodavnica",
   "private": true,
   "workspaces": ["server", "client"],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "concurrently -n server,client -c blue,green \"node server/src/index.js\" \"vite client\"",
     "start": "npm run start -w server",

@@ -72,8 +72,16 @@ async function waitForDb() {
 }
 
 export async function initDb() {
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL) {
+    throw new Error('Во продукција е потребен DATABASE_URL.');
+  }
   const connectionString = process.env.DATABASE_URL || await startEmbedded();
-  pool = new Pool({ connectionString, max: 5 });
+  const needsSsl = /sslmode=require|neon\.tech|render\.com|railway\.app|amazonaws\.com/i.test(connectionString);
+  pool = new Pool({
+    connectionString,
+    max: 5,
+    ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+  });
   pool.on('error', (error) => console.error('PostgreSQL:', error.message));
   await waitForDb();
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');

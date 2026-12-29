@@ -19,8 +19,10 @@ import warehouseRoutes from './routes/warehouse.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const envPath = path.join(__dirname, '..', '.env');
+const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
+const isProduction = process.env.NODE_ENV === 'production';
 
-if (!fs.existsSync(envPath)) {
+if (!isProduction && !fs.existsSync(envPath)) {
   fs.writeFileSync(envPath, [
     'PORT=4000',
     `JWT_ACCESS_SECRET=${crypto.randomBytes(32).toString('hex')}`,
@@ -32,13 +34,19 @@ if (!fs.existsSync(envPath)) {
 
 dotenv.config({ path: envPath });
 
+if (isProduction && (!process.env.JWT_ACCESS_SECRET || !process.env.JWT_REFRESH_SECRET)) {
+  console.error('Во продукција се потребни JWT_ACCESS_SECRET и JWT_REFRESH_SECRET.');
+  process.exit(1);
+}
+
 const app = express();
+app.set('trust proxy', 1);
 const dbReady = initDb().then(() => seedIfEmpty());
 app.use((req, res, next) => {
   dbReady.then(() => next(), next);
 });
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook);
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.use(cors({ origin: process.env.CLIENT_URL || true, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use('/uploads', express.static(uploadDir));
@@ -60,6 +68,14 @@ app.use('/api/warehouse', warehouseRoutes);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Патеката не постои.' }));
 
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
 app.use((error, req, res, next) => {
   if (error.code === '22P02' || error.code === '22007' || error.code === '22008') {
     return res.status(400).json({ error: 'Невалиден влез.' });
@@ -74,9 +90,9 @@ app.use((error, req, res, next) => {
 });
 
 const port = Number(process.env.PORT || 4000);
-const server = app.listen(port);
+const server = app.listen(port, '0.0.0.0');
 dbReady.then(
-  () => console.log(`VELA API на http://localhost:${port}`),
+  () => console.log(`VELA е достапна на http://localhost:${port}`),
   (error) => {
     console.error('Базата не може да се стартува:', error);
     process.exit(1);
